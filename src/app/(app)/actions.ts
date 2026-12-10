@@ -138,6 +138,8 @@ export async function updateSettings(formData: FormData) {
   s.lookbackDays = clamp(Number(formData.get("lookbackDays")), 1, 30, 7);
   s.maxProjectsPerRun = clamp(Number(formData.get("maxProjectsPerRun")), 1, 30, 12);
   s.maxContactsPerProject = clamp(Number(formData.get("maxContactsPerProject")), 1, 5, 3);
+  s.minRelevanceForResearch = clamp(Number(formData.get("minRelevanceForResearch")), 1, 10, 7);
+  s.maxResearchPerDay = clamp(Number(formData.get("maxResearchPerDay")), 1, 50, 5);
   s.autopilot = formData.get("autopilot") === "on";
   await saveSettings(s);
   revalidatePath("/", "layout");

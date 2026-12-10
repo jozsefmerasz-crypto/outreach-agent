@@ -1,5 +1,5 @@
-import { and, desc, eq } from "drizzle-orm";
-import { db, projects } from "@/lib/db";
+import { and, count, desc, eq, gte } from "drizzle-orm";
+import { db, projects, runs } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { findContacts } from "./contacts";
 import { enrichStep } from "./enrich";
@@ -19,9 +19,14 @@ export async function tick(opts: { force?: boolean; budgetMs?: number } = {}) {
 
   if (!s.autopilot && !opts.force) return { summary: "Autopilot is off", log };
 
-  const next = await db.select({ id: projects.id }).from(projects)
-    .where(and(eq(projects.status, "new")))
-    .orderBy(desc(projects.relevance), desc(projects.createdAt)).limit(2);
+  // Cost control: only the best projects, and a daily cap on research runs.
+  const midnight = new Date(); midnight.setUTCHours(0, 0, 0, 0);
+  const [{ n: doneToday }] = await db.select({ n: count() }).from(runs).where(and(eq(runs.kind, "contacts"), gte(runs.startedAt, midnight)));
+  const room = Math.max(0, Math.min(2, s.maxResearchPerDay - doneToday));
+  const next = room === 0 ? [] : await db.select({ id: projects.id }).from(projects)
+    .where(and(eq(projects.status, "new"), gte(projects.relevance, s.minRelevanceForResearch)))
+    .orderBy(desc(projects.relevance), desc(projects.createdAt)).limit(room);
+  if (room === 0) log.push(`daily research limit reached (${s.maxResearchPerDay})`);
   for (const p of next) {
     if (left() < 4 * 60_000) break;
     try { await findContacts(p.id); log.push(`contacts for project ${p.id}`); }

@@ -29,6 +29,10 @@ export interface AgentSettings {
   maxProjectsPerRun: number;
   /** Max contacts researched per project. */
   maxContactsPerProject: number;
+  /** Autopilot researches contacts only for projects scoring at least this (1-10). */
+  minRelevanceForResearch: number;
+  /** Autopilot researches contacts for at most this many projects per day (cost control). */
+  maxResearchPerDay: number;
   /** Agent pauses automatic work when false (buttons still work). */
   autopilot: boolean;
   /** Where replies received by sending mailboxes are forwarded. */
@@ -72,6 +76,8 @@ export const DEFAULT_SETTINGS: AgentSettings = {
   lookbackDays: 7,
   maxProjectsPerRun: 12,
   maxContactsPerProject: 3,
+  minRelevanceForResearch: 7,
+  maxResearchPerDay: 5,
   autopilot: true,
   forwarding: {
     enabled: true,

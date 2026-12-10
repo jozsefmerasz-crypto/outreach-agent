@@ -55,12 +55,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <Card className="grid gap-4 lg:grid-cols-2">
           <div><label className={label}>Regions to scan (one per line)</label><textarea name="regions" defaultValue={s.regions.join("\n")} rows={4} className={input} /></div>
           <div><label className={label}>Roles to find (one per line, most wanted first)</label><textarea name="targetRoles" defaultValue={s.targetRoles.join("\n")} rows={4} className={input} /></div>
-          <div className="grid grid-cols-3 gap-3 lg:col-span-2">
+          <div className="grid grid-cols-2 gap-3 lg:col-span-2 lg:grid-cols-5">
             <div><label className={label}>Look back (days)</label><input type="number" name="lookbackDays" defaultValue={s.lookbackDays} className={input} /></div>
             <div><label className={label}>Max projects per run</label><input type="number" name="maxProjectsPerRun" defaultValue={s.maxProjectsPerRun} className={input} /></div>
             <div><label className={label}>Max contacts per project</label><input type="number" name="maxContactsPerProject" defaultValue={s.maxContactsPerProject} className={input} /></div>
+            <div><label className={label}>Research only score ≥</label><input type="number" name="minRelevanceForResearch" defaultValue={s.minRelevanceForResearch} className={input} /></div>
+            <div><label className={label}>Projects researched per day</label><input type="number" name="maxResearchPerDay" defaultValue={s.maxResearchPerDay} className={input} /></div>
           </div>
-          <label className="flex items-center gap-2 text-sm lg:col-span-2"><input type="checkbox" name="autopilot" defaultChecked={s.autopilot} /> Autopilot: run discovery every morning and research and draft every 15 minutes. Drafts still need your approval.</label>
+          <label className="flex items-center gap-2 text-sm lg:col-span-2"><input type="checkbox" name="autopilot" defaultChecked={s.autopilot} /> Autopilot: find projects every morning, then research and draft for the best ones through the day. Each researched project costs roughly $0.70 in Claude usage. Drafts still need your approval.</label>
         </Card>
 
         <button className="rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700">Save settings</button>
