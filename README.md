@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Outreach agent (arqsix · dotperspective)
 
-## Getting Started
+A private dashboard and agent for Lemlist outreach:
 
-First, run the development server:
+- **Inbox**: every Lemlist reply (email and LinkedIn) in one place. Email replies to sending mailboxes
+  (`jozsef.merasz@…`, `jozsef.m@…`, `joseph.m@…`, `remi.johnsen@…`, `remi.j@…`) are forwarded to the
+  original inbox on arqsix.com or dotperspective.com (rules editable in Settings).
+- **Campaigns**: live Lemlist stats per campaign (sent, opened, replied, interested, bounced, LinkedIn accepted).
+- **Mailboxes**: connection, warm-up and deliverability score for every mailbox, checked hourly, with active Lemlist incidents.
+- **Lead generation agent**:
+  1. Every morning it searches the web for newly announced residential and commercial developments by large
+     developers in the configured regions, plus the watchlist developers anywhere.
+  2. For each project it researches the marketing and design directors (name, title, LinkedIn).
+  3. Lemlist's email finder looks up their work email.
+  4. Claude writes a short email and a LinkedIn note for the studio that fits best.
+  5. **You approve** on the Approvals page. Only then is the lead added to that studio's Lemlist campaign.
+
+## Stack
+
+Next.js 15 (App Router) · Postgres (Supabase) with Drizzle · Claude API (`claude-opus-5-5`, web search tool) ·
+Lemlist API · Resend (forwarding) · Vercel Cron.
+
+## Lemlist campaign setup (once per studio)
+
+Create one campaign per studio with these steps, using the custom variables the agent fills in:
+
+1. Email step: subject `{{emailSubject}}`, body `Hi {{firstName}},<br><br>{{emailBody}}` + your signature.
+2. LinkedIn invite step with note `{{linkedinNote}}`.
+3. Any follow-ups you like.
+
+Then pick the campaign for each studio in **Settings**. Test with one lead before scaling up.
+
+## Schedules (vercel.json)
+
+| Path | When | What |
+|---|---|---|
+| `/api/cron/discover` | daily 04:00 UTC (08:00 Dubai) | find new projects |
+| `/api/cron/tick` | every 15 min | research contacts, find emails, write drafts |
+| `/api/cron/monitor` | every 5 min | pull replies, forward them, hourly mailbox check |
+
+## Local development
 
 ```bash
+cp .env.example .env.local   # fill in values
+npm install
+npm run db:migrate
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Deploy
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Supabase: create a project, copy the transaction-pooler connection string into `DATABASE_URL`.
+2. Vercel (Pro, needed for commercial use and long-running agent steps): import this repo, add the env vars from `.env.example`.
+3. Run `DATABASE_URL=… npm run db:migrate` once.
+4. Domain: add `agent.arqsixstudio.com` in Vercel, then in GoDaddy DNS add a `CNAME` record `agent` → `cname.vercel-dns.com`.
+5. Resend: verify `notify.arqsixstudio.com` (DNS records in GoDaddy) and set `FORWARD_FROM`.
