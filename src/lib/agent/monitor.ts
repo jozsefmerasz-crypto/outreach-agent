@@ -23,6 +23,10 @@ async function sendForward(r: typeof replies.$inferSelect) {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.FORWARD_FROM;
   if (!key || !from) throw new Error("RESEND_API_KEY or FORWARD_FROM not set");
+  // Forwarding only ever goes to our own inboxes, never to a lead or any outside address.
+  const allowed = (process.env.FORWARD_ALLOWED_DOMAINS ?? "arqsix.com,dotperspective.com").split(",").map((d) => d.trim().toLowerCase());
+  const toDomain = (r.forwardTo ?? "").toLowerCase().split("@")[1] ?? "";
+  if (!r.forwardTo || !allowed.includes(toDomain)) throw new Error(`Refusing to forward outside ${allowed.join(", ")}`);
   const header = `<div style="font:13px/1.5 sans-serif;color:#555;border-left:3px solid #ccc;padding:6px 12px;margin-bottom:16px">
 <b>Lemlist reply forwarded by the outreach agent</b><br>
 From: ${esc(r.leadName ?? "")} &lt;${esc(r.fromEmail ?? r.leadEmail ?? "")}&gt;${r.leadCompany ? " · " + esc(r.leadCompany) : ""}<br>
