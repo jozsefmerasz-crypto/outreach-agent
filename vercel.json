@@ -1,7 +1,19 @@
 {
+  "regions": [
+    "fra1"
+  ],
   "crons": [
-    { "path": "/api/cron/discover", "schedule": "0 4 * * *" },
-    { "path": "/api/cron/tick", "schedule": "*/15 * * * *" },
-    { "path": "/api/cron/monitor", "schedule": "*/5 * * * *" }
+    {
+      "path": "/api/cron/discover",
+      "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/tick",
+      "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/cron/monitor",
+      "schedule": "*/5 * * * *"
+    }
   ]
 }
