@@ -49,7 +49,7 @@ npm run dev
 
 ## Deploy
 
-1. Supabase: create a project in the Frankfurt region (functions run in Vercel's `fra1`), copy the transaction-pooler connection string into `DATABASE_URL`.
+1. Supabase: create a project in the Frankfurt region (functions run in Vercel's `fra1`), copy the "Session pooler" connection string into `DATABASE_URL`.
 2. Vercel (Pro, needed for commercial use and long-running agent steps): import this repo, add the env vars from `.env.example`.
 3. Database tables are created automatically on each deploy (`vercel-build` runs `drizzle-kit migrate`).
 4. Domain: add `agent.arqsixstudio.com` in Vercel, then in GoDaddy DNS add a `CNAME` record `agent` → `cname.vercel-dns.com`.
