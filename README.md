@@ -54,3 +54,32 @@ npm run dev
 3. Database tables are created automatically on each deploy (`vercel-build` runs `drizzle-kit migrate`).
 4. Domain: add `agent.arqsixstudio.com` in Vercel, then in GoDaddy DNS add a `CNAME` record `agent` → `cname.vercel-dns.com`.
 5. Resend: verify `notify.arqsixstudio.com` (DNS records in GoDaddy) and set `FORWARD_FROM`.
+
+## Own sender (beta): replacing Lemlist
+
+Campaigns can now run from our own Google Workspace mailboxes (nav: **Own sender**). Lemlist keeps working alongside
+until we switch. The full plan: domains, mailboxes, campaigns, warm-up, health monitoring and lead generation.
+
+- **Sending mailboxes**: connect each mailbox with Google (Gmail API). Daily cap (default 30) and a minimum
+  gap between sends per mailbox.
+- **Campaigns**: sequences of email and LinkedIn steps with delays, a sending window in each lead's time zone,
+  variables, fallbacks (`{{firstName|there}}`) and variations (`{Hi|Hello}`). A follow-up without a subject replies in the same thread.
+- **Verified only**: every address is checked (MillionVerifier or ZeroBounce) and only `valid` ones are emailed.
+  Catch-all and unknown are held. A CSV `emailStatus` column of `valid`/`deliverable` counts as already verified.
+- **LinkedIn steps** (visit, invite with note, message) become tasks on **LinkedIn tasks** with the profile link
+  and the text ready. Press Done and the sequence moves on.
+- Replies stop the sequence; bounces and unsubscribes go on a global suppression list. Every email has an
+  unsubscribe link and a one-click `List-Unsubscribe` header.
+- `/api/cron/send` runs every 5 minutes: sync replies and bounces, verify, send.
+
+### One-time Google setup
+
+1. Google Cloud console: create a project, enable the **Gmail API**, configure the OAuth consent screen (External),
+   and create an OAuth client of type *Web application* with redirect URI `https://<APP_URL>/api/google/callback`.
+2. In each sending domain's Workspace Admin console: Security > Access and data control > API controls >
+   Manage third-party app access > add the OAuth client ID as **Trusted**. This lets the mailboxes grant the
+   Gmail scopes without Google's app verification.
+3. Set `APP_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY`, `EMAIL_VERIFIER`,
+   `EMAIL_VERIFIER_API_KEY` in Vercel.
+4. Sending mailboxes > Connect a Google mailbox, sign in as the sending address.
+5. Test: one campaign, 3 mailboxes, your own addresses as leads.

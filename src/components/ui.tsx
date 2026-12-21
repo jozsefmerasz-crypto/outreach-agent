@@ -37,7 +37,7 @@ const statusTone: Record<string, keyof typeof tones> = {
 };
 const statusLabel: Record<string, string> = {
   new: "New", researching: "Researching", contacts_found: "Contacts found", no_contacts: "No contacts", skipped: "Skipped", error: "Error",
-  pending: "Awaiting approval", approved: "Approved", pushed: "In Lemlist", push_failed: "Push failed", rejected: "Rejected",
+  pending: "Awaiting approval", approved: "Approved", pushed: "In campaign", push_failed: "Push failed", rejected: "Rejected",
   enriching: "Finding email", found: "Email found", not_found: "No email", failed: "Lookup failed", running: "Running", ok: "Done",
 };
 export function StatusBadge({ status, label }: { status: string; label?: string }) {

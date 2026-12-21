@@ -142,3 +142,154 @@ export const mailboxSnapshots = pgTable("mailbox_snapshots", {
 });
 
 export type Reply = typeof replies.$inferSelect;
+
+/* ------------------------------------------------------------------ */
+/* Own sending engine (phase 1): replaces Lemlist campaigns.           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * A Google Workspace mailbox we send from, connected with Google OAuth (Gmail API).
+ * status: connected | paused | error | disconnected
+ * The refresh token is stored encrypted (see src/lib/crypto.ts), never in plain text.
+ */
+export const mailboxes = pgTable("mailboxes", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull(),
+  fromName: text("from_name").notNull(),
+  domain: text("domain").notNull(),
+  brand: text("brand"), // arqsix | dotperspective
+  signatureHtml: text("signature_html"),
+  refreshTokenEnc: text("refresh_token_enc"),
+  dailyLimit: integer("daily_limit").default(30).notNull(),
+  minGapSeconds: integer("min_gap_seconds").default(300).notNull(),
+  status: text("status").default("disconnected").notNull(),
+  statusReason: text("status_reason"),
+  lastHistoryId: text("last_history_id"), // Gmail history cursor for reply/bounce sync
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [uniqueIndex("mailboxes_email_idx").on(t.email)]);
+
+/**
+ * status: draft | active | paused | finished
+ * Sending window is in the lead's time zone (falls back to campaign time zone).
+ */
+export const campaigns = pgTable("campaigns", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  brand: text("brand"),
+  status: text("status").default("draft").notNull(),
+  timezone: text("timezone").default("Europe/Oslo").notNull(),
+  windowStart: text("window_start").default("08:30").notNull(), // HH:MM local
+  windowEnd: text("window_end").default("16:30").notNull(),
+  sendDays: jsonb("send_days").$type<number[]>().default([1, 2, 3, 4, 5]).notNull(), // 0 = Sunday
+  stopOnReply: boolean("stop_on_reply").default(true).notNull(),
+  trackOpens: boolean("track_opens").default(false).notNull(),
+  /** Lemlist campaign id this was imported from, if any. */
+  importedFrom: text("imported_from"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/**
+ * One step of a sequence. kind: email | linkedin_visit | linkedin_invite | linkedin_message | manual.
+ * Non-email steps become tasks for a person (shown on the Tasks page with the profile link and the text ready).
+ * delayDays counts from the previous step (0 for the first). An email step with an empty
+ * subject replies in the same thread as the previous email.
+ */
+export const campaignSteps = pgTable("campaign_steps", {
+  id: serial("id").primaryKey(),
+  campaignId: integer("campaign_id").notNull().references(() => campaigns.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  kind: text("kind").default("email").notNull(),
+  delayDays: integer("delay_days").default(0).notNull(),
+  subject: text("subject"),
+  body: text("body").notNull(),
+}, (t) => [uniqueIndex("campaign_steps_pos_idx").on(t.campaignId, t.position)]);
+
+export const campaignMailboxes = pgTable("campaign_mailboxes", {
+  campaignId: integer("campaign_id").notNull().references(() => campaigns.id, { onDelete: "cascade" }),
+  mailboxId: integer("mailbox_id").notNull().references(() => mailboxes.id, { onDelete: "cascade" }),
+}, (t) => [uniqueIndex("campaign_mailboxes_pk").on(t.campaignId, t.mailboxId)]);
+
+/**
+ * A lead inside a campaign.
+ * status: queued | active | task | replied | bounced | unsubscribed | finished | paused | failed | invalid_email
+ * "task" = waiting for a person to do a LinkedIn/manual step (see tasks).
+ * The lead keeps one mailbox for the whole sequence so follow-ups stay in one thread.
+ */
+export const campaignLeads = pgTable("campaign_leads", {
+  id: serial("id").primaryKey(),
+  campaignId: integer("campaign_id").notNull().references(() => campaigns.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  firstName: text("first_name"),
+  lastName: text("last_name"),
+  company: text("company"),
+  timezone: text("timezone"),
+  variables: jsonb("variables").$type<Record<string, string>>().default({}).notNull(),
+  sourceUrl: text("source_url"),
+  lawfulBasis: text("lawful_basis").default("legitimate_interest").notNull(),
+  linkedinUrl: text("linkedin_url"),
+  /** Email verification. Only "valid" is ever sent to. unverified | valid | risky | invalid */
+  emailCheck: text("email_check").default("unverified").notNull(),
+  emailCheckDetail: text("email_check_detail"),
+  emailCheckedAt: timestamp("email_checked_at", { withTimezone: true }),
+  contactId: integer("contact_id").references(() => contacts.id, { onDelete: "set null" }),
+  draftId: integer("draft_id").references(() => drafts.id, { onDelete: "set null" }),
+  mailboxId: integer("mailbox_id").references(() => mailboxes.id, { onDelete: "set null" }),
+  status: text("status").default("queued").notNull(),
+  nextStep: integer("next_step").default(0).notNull(), // position of the next step to run
+  nextAt: timestamp("next_at", { withTimezone: true }), // earliest time the next step may run
+  threadId: text("thread_id"), // Gmail thread id after the first send
+  lastMessageId: text("last_message_id"), // RFC 822 Message-ID for In-Reply-To
+  firstSubject: text("first_subject"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  uniqueIndex("campaign_leads_email_idx").on(t.campaignId, t.email),
+  index("campaign_leads_due_idx").on(t.status, t.nextAt),
+]);
+
+/** Every email we send, and every reply or bounce we detect. direction: out | in ; kind: step | reply | bounce */
+export const messages = pgTable("messages", {
+  id: serial("id").primaryKey(),
+  campaignLeadId: integer("campaign_lead_id").references(() => campaignLeads.id, { onDelete: "set null" }),
+  mailboxId: integer("mailbox_id").notNull().references(() => mailboxes.id, { onDelete: "cascade" }),
+  direction: text("direction").notNull(),
+  kind: text("kind").notNull(),
+  stepPosition: integer("step_position"),
+  gmailId: text("gmail_id"),
+  threadId: text("thread_id"),
+  messageId: text("message_id"),
+  fromEmail: text("from_email"),
+  toEmail: text("to_email"),
+  subject: text("subject"),
+  body: text("body"),
+  label: text("label"), // reply class: interested | not_interested | ooo | wrong_person | unsubscribe
+  at: timestamp("at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index("messages_mailbox_at_idx").on(t.mailboxId, t.at), uniqueIndex("messages_gmail_idx").on(t.mailboxId, t.gmailId)]);
+
+/** A LinkedIn or manual step waiting for a person. status: open | done | skipped */
+export const tasks = pgTable("tasks", {
+  id: serial("id").primaryKey(),
+  campaignLeadId: integer("campaign_lead_id").notNull().references(() => campaignLeads.id, { onDelete: "cascade" }),
+  stepPosition: integer("step_position").notNull(),
+  kind: text("kind").notNull(),
+  body: text("body"),
+  owner: text("owner"), // sender name of the lead's campaign mailbox, so Josi and Remi see their own
+  status: text("status").default("open").notNull(),
+  dueAt: timestamp("due_at", { withTimezone: true }).defaultNow().notNull(),
+  doneAt: timestamp("done_at", { withTimezone: true }),
+}, (t) => [index("tasks_status_idx").on(t.status, t.dueAt), uniqueIndex("tasks_lead_step_idx").on(t.campaignLeadId, t.stepPosition)]);
+
+export type Task = typeof tasks.$inferSelect;
+
+/** Never email these again, in any campaign. Domains are stored as "@example.com". */
+export const suppressions = pgTable("suppressions", {
+  id: serial("id").primaryKey(),
+  value: text("value").notNull(), // lower-cased email or @domain
+  reason: text("reason").notNull(), // unsubscribed | bounced | manual | complaint
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [uniqueIndex("suppressions_value_idx").on(t.value)]);
+
+export type Mailbox = typeof mailboxes.$inferSelect;
+export type Campaign = typeof campaigns.$inferSelect;
+export type CampaignStep = typeof campaignSteps.$inferSelect;
+export type CampaignLead = typeof campaignLeads.$inferSelect;
+export type Message = typeof messages.$inferSelect;

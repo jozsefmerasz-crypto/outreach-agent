@@ -180,3 +180,23 @@ export async function campaignSendersInUse() {
   const { data } = await call<{ userId: string; campaigns: { _id: string; name: string; status: string }[] }[]>("GET", "/team/senders", { state: "running" });
   return Array.isArray(data) ? data : [];
 }
+
+// ---------- Import into the own sender ----------
+
+export interface LemlistStep {
+  _id: string; index?: number; type: string; delay?: number; subject?: string; message?: string;
+  altMessage?: string; title?: string; customName?: string;
+}
+export interface LemlistSequence { _id: string; level: number; steps: LemlistStep[]; parentId?: string }
+
+/** All sequences of a campaign, keyed by sequence id (level 0 = main sequence). */
+export async function getCampaignSequences(campaignId: string) {
+  const { data } = await call<Record<string, LemlistSequence>>("GET", `/campaigns/${encodeURIComponent(campaignId)}/sequences`);
+  return data ?? {};
+}
+
+/** Every lead of a campaign as CSV (includes custom variables, emailStatus and lastState). */
+export async function exportCampaignLeadsCsv(campaignId: string) {
+  const { data } = await call<string>("GET", `/campaigns/${encodeURIComponent(campaignId)}/export/leads`, { state: "all", format: "csv" });
+  return typeof data === "string" ? data : "";
+}

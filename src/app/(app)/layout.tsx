@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { count, eq } from "drizzle-orm";
-import { db, drafts, replies } from "@/lib/db";
+import { db, drafts, replies, tasks } from "@/lib/db";
 import { logout } from "./actions";
 import { NavLink } from "@/components/nav-link";
 
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const [[{ n }], [{ unread }]] = await Promise.all([
+  const [[{ n }], [{ unread }], [{ openTasks }]] = await Promise.all([
     db.select({ n: count() }).from(drafts).where(eq(drafts.status, "pending")),
     db.select({ unread: count() }).from(replies).where(eq(replies.read, false)),
+    db.select({ openTasks: count() }).from(tasks).where(eq(tasks.status, "open")),
   ]);
   return (
     <div className="flex min-h-screen">
@@ -23,6 +24,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <NavLink href="/inbox" badge={unread}>Inbox</NavLink>
           <NavLink href="/campaigns">Campaigns</NavLink>
           <NavLink href="/mailboxes">Mailboxes</NavLink>
+          <div className="mt-4 px-3 pb-1 text-[11px] font-semibold uppercase tracking-widest text-stone-400">Own sender (beta)</div>
+          <NavLink href="/sequences">Campaigns</NavLink>
+          <NavLink href="/tasks" badge={openTasks}>LinkedIn tasks</NavLink>
+          <NavLink href="/senders">Sending mailboxes</NavLink>
           <div className="mt-4 px-3 pb-1 text-[11px] font-semibold uppercase tracking-widest text-stone-400">Lead generation</div>
           <NavLink href="/drafts" badge={n}>Approvals</NavLink>
           <NavLink href="/projects">Projects</NavLink>
