@@ -75,7 +75,7 @@ export async function saveDraft(draftId: number, data: { subject: string; body: 
 export async function approveDraft(draftId: number, data: { subject: string; body: string; linkedinNote: string; brand: BrandKey }): Promise<ActionResult> {
   await saveDraft(draftId, data);
   const brand = (await getSettings()).brands[data.brand];
-  if (!brand?.lemlistCampaignId) return { ok: false, message: `Choose a Lemlist campaign for ${brand?.name ?? data.brand} in Settings first. Your edits are saved.` };
+  if (!brand?.lemlistCampaignId && !brand?.ownCampaignId) return { ok: false, message: `Choose a campaign for ${brand?.name ?? data.brand} in Settings first. Your edits are saved.` };
   await db.update(drafts).set({ status: "approved", decidedAt: new Date() }).where(eq(drafts.id, draftId));
   try {
     const r = await pushDraft(draftId);
@@ -128,7 +128,7 @@ export async function updateSettings(formData: FormData) {
   const lines = (k: string) => String(formData.get(k) ?? "").split("\n").map((x) => x.trim()).filter(Boolean);
   for (const key of ["arqsix", "dotperspective"] as const) {
     const b = s.brands[key];
-    for (const f of ["name", "website", "pitch", "proof", "senderName", "signature", "lemlistCampaignId"] as const) {
+    for (const f of ["name", "website", "pitch", "proof", "senderName", "signature", "lemlistCampaignId", "ownCampaignId"] as const) {
       const v = formData.get(`${key}.${f}`);
       if (v !== null) b[f] = String(v).trim();
     }

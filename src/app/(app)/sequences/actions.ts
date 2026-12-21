@@ -8,6 +8,7 @@ import { db, campaigns, campaignSteps, campaignMailboxes, campaignLeads, mailbox
 import { isSuppressed } from "@/lib/sending/schedule";
 import { parseLeadCsv } from "@/lib/sending/csv";
 import { completeTask } from "@/lib/sending/engine";
+import { importLemlistCampaign } from "@/lib/sending/lemlist-import";
 
 const id = (f: FormData, k = "id") => z.coerce.number().int().positive().parse(f.get(k));
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -135,4 +136,13 @@ export async function setMailboxPaused(f: FormData) {
   await db.update(mailboxes).set({ status: paused ? "paused" : "connected", statusReason: paused ? "Paused by hand" : null })
     .where(and(eq(mailboxes.id, mid), inArray(mailboxes.status, paused ? ["connected", "error"] : ["paused", "error"])));
   revalidatePath("/senders");
+}
+
+export async function importFromLemlist(f: FormData) {
+  const lemlistId = z.string().regex(/^cam_\w+$/).parse(str(f, "lemlistCampaignId"));
+  const r = await importLemlistCampaign(lemlistId);
+  revalidatePath("/sequences");
+  redirect(`/sequences/${r.campaignId}?msg=${encodeURIComponent(
+    `Imported ${r.steps} steps and ${r.leads} leads from Lemlist (${r.queued} not contacted yet; the rest are marked done so nobody is emailed twice). The campaign is a draft: add mailboxes and press Start. ${r.notes.join(" ")}`,
+  )}`);
 }

@@ -183,6 +183,8 @@ export const campaigns = pgTable("campaigns", {
   sendDays: jsonb("send_days").$type<number[]>().default([1, 2, 3, 4, 5]).notNull(), // 0 = Sunday
   stopOnReply: boolean("stop_on_reply").default(true).notNull(),
   trackOpens: boolean("track_opens").default(false).notNull(),
+  /** Lemlist campaign id this was imported from, if any. */
+  importedFrom: text("imported_from"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 

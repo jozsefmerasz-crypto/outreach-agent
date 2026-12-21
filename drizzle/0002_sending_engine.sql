@@ -51,6 +51,7 @@ CREATE TABLE "campaigns" (
 	"send_days" jsonb DEFAULT '[1,2,3,4,5]'::jsonb NOT NULL,
 	"stop_on_reply" boolean DEFAULT true NOT NULL,
 	"track_opens" boolean DEFAULT false NOT NULL,
+	"imported_from" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint

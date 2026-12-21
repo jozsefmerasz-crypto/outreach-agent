@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { db, drafts, contacts, projects } from "@/lib/db";
+import { db, drafts, contacts, projects, campaignLeads } from "@/lib/db";
 import { addLeadToCampaign } from "@/lib/lemlist";
 import { getSettings, type BrandKey } from "@/lib/settings";
 import { withRun } from "./runs";
@@ -20,6 +20,28 @@ export async function pushDraft(draftId: number) {
     if (!c || !p) throw new Error("Contact or project missing");
     const s = await getSettings();
     const brand = s.brands[d.brand as BrandKey];
+
+    if (brand?.ownCampaignId) {
+      try {
+        if (!c.email) throw new Error("The contact has no email address");
+        const verified = c.emailStatus === "deliverable";
+        const [lead] = await db.insert(campaignLeads).values({
+          campaignId: Number(brand.ownCampaignId), email: c.email.toLowerCase(), firstName: c.firstName, lastName: c.lastName,
+          company: c.company ?? p.developer, linkedinUrl: c.linkedinUrl, sourceUrl: c.sourceUrl ?? p.sourceUrl,
+          contactId: c.id, draftId: d.id,
+          emailCheck: verified ? "valid" : "unverified", emailCheckDetail: verified ? "lemlist finder: deliverable" : null,
+          variables: Object.fromEntries(Object.entries({
+            emailSubject: d.subject, emailBody: d.body, linkedinNote: d.linkedinNote, projectName: p.name, projectCity: p.city, jobTitle: c.title, brand: brand.name,
+          }).filter(([, v]) => v != null && v !== "")) as Record<string, string>,
+        }).onConflictDoNothing().returning();
+        if (!lead) throw new Error(`${c.email} is already in that campaign`);
+        await db.update(drafts).set({ status: "pushed", error: null, decidedAt: new Date() }).where(eq(drafts.id, d.id));
+        return { summary: `Added ${c.fullName} (${p.name}) to our own campaign for ${brand.name}`, detail: { draftId, campaignLeadId: lead.id } };
+      } catch (e) {
+        await db.update(drafts).set({ status: "push_failed", error: e instanceof Error ? e.message : String(e), decidedAt: new Date() }).where(eq(drafts.id, d.id));
+        throw e;
+      }
+    }
 
     try {
       if (!brand?.lemlistCampaignId) throw new Error(`No Lemlist campaign set for ${brand?.name ?? d.brand}. Choose one in Settings.`);

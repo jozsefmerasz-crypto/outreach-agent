@@ -30,7 +30,7 @@ export default async function Overview() {
     !process.env.CRON_SECRET && "CRON_SECRET (the daily schedule won't run)",
     !(process.env.RESEND_API_KEY && process.env.FORWARD_FROM) && "RESEND_API_KEY / FORWARD_FROM (replies can't be forwarded)",
   ].filter(Boolean) as string[];
-  const noCampaign = Object.values(s.brands).filter((b) => !b.lemlistCampaignId).map((b) => b.name);
+  const noCampaign = Object.values(s.brands).filter((b) => !b.lemlistCampaignId && !b.ownCampaignId).map((b) => b.name);
 
   return (
     <>

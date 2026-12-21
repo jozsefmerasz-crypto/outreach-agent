@@ -1,5 +1,6 @@
 import { getSettings } from "@/lib/settings";
 import { listCampaigns, type LemlistCampaign } from "@/lib/lemlist";
+import { db, campaigns as ownCampaignsTable } from "@/lib/db";
 import { PageHeader, Card, Badge } from "@/components/ui";
 import { updateSettings, updateForwarding } from "../actions";
 
@@ -9,6 +10,7 @@ const label = "block text-xs font-medium text-stone-500";
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
   const { saved } = await searchParams;
   const s = await getSettings();
+  const own = await db.select({ id: ownCampaignsTable.id, name: ownCampaignsTable.name, status: ownCampaignsTable.status }).from(ownCampaignsTable);
   let campaigns: LemlistCampaign[] = [];
   try { if (process.env.LEMLIST_API_KEY) campaigns = await listCampaigns(); } catch { /* shown on Lemlist page */ }
   const keys = [
@@ -47,6 +49,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 ) : (
                   <input name={`${b.key}.lemlistCampaignId`} defaultValue={b.lemlistCampaignId} placeholder="cam_..." className={input} />
                 )}
+              </div>
+              <div>
+                <label className={label}>Or our own campaign (used instead of Lemlist when set)</label>
+                <select name={`${b.key}.ownCampaignId`} defaultValue={b.ownCampaignId} className={input}>
+                  <option value="">Not set (use Lemlist)</option>
+                  {own.map((c) => <option key={c.id} value={String(c.id)}>{c.name} ({c.status})</option>)}
+                </select>
+                <p className="mt-1 text-xs text-stone-400">{"Its steps can use {{emailSubject}}, {{emailBody}} and {{linkedinNote}} from the approved draft."}</p>
               </div>
             </Card>
           ))}

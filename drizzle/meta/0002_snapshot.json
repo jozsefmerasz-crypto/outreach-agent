@@ -1,5 +1,5 @@
 {
-  "id": "625da3eb-287e-4d2f-87d1-abf970f37f63",
+  "id": "b8e9d420-5f40-478f-b5bd-430a85e100f6",
   "prevId": "1e81d7b3-a32c-48d7-8743-eadd35bd0a2f",
   "version": "7",
   "dialect": "postgresql",
@@ -500,6 +500,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "imported_from": {
+          "name": "imported_from",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

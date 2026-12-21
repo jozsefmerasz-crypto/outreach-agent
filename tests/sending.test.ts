@@ -85,7 +85,7 @@ import { parseLeadCsv } from "../src/lib/sending/csv";
 test("csv import maps known columns, keeps extras as variables, skips bad rows", () => {
   const { leads, errors } = parseLeadCsv('email;firstName;company;projectName\nA@x.com;Ana;"Acme; AS";Bjørvika\nnot-an-email;B;;\na@x.com;Dup;;');
   assert.equal(leads.length, 1);
-  assert.deepEqual(leads[0], { email: "a@x.com", firstName: "Ana", lastName: null, company: "Acme; AS", timezone: null, sourceUrl: null, linkedinUrl: null, variables: { projectName: "Bjørvika" }, verified: false });
+  assert.deepEqual(leads[0], { email: "a@x.com", firstName: "Ana", lastName: null, company: "Acme; AS", timezone: null, sourceUrl: null, linkedinUrl: null, variables: { projectName: "Bjørvika" }, verified: false, emailStatus: null });
   assert.equal(errors.length, 1);
 });
 
@@ -105,4 +105,35 @@ test("csv emailStatus column marks verified leads", () => {
   assert.equal(leads[0].verified, true);
   assert.equal(leads[0].linkedinUrl, "https://linkedin.com/in/a");
   assert.equal(leads[1].verified, false);
+});
+
+import { mapSequence, mapLeadState, htmlToText } from "../src/lib/sending/lemlist-map";
+
+test("lemlist sequence maps to our steps, main path only", () => {
+  const { steps, notes } = mapSequence({
+    seq1: { _id: "seq1", level: 0, steps: [
+      { _id: "a", index: 0, type: "email", delay: 0, subject: "Hi {{firstName}}", message: "<p>Hello {{firstName}},</p><p>Line&nbsp;two<br>three</p>" },
+      { _id: "b", index: 1, type: "linkedinInvite", delay: 2, message: "Hi {{firstName}}" },
+      { _id: "c", index: 2, type: "email", delay: 3, subject: "", message: "<div>Bump</div>" },
+      { _id: "d", index: 3, type: "conditional", delay: 1 },
+    ] },
+    seq2: { _id: "seq2", level: 1, steps: [{ _id: "e", type: "email", delay: 1, message: "x" }] },
+  });
+  assert.deepEqual(steps, [
+    { kind: "email", delayDays: 0, subject: "Hi {{firstName}}", body: "Hello {{firstName}},\n\nLine two\nthree" },
+    { kind: "linkedin_invite", delayDays: 2, subject: null, body: "Hi {{firstName}}" },
+    { kind: "email", delayDays: 3, subject: null, body: "Bump" },
+  ]);
+  assert.equal(notes.length, 1);
+});
+
+test("lemlist lead states never re-queue contacted leads", () => {
+  assert.equal(mapLeadState(""), "queued");
+  assert.equal(mapLeadState("scanned"), "queued");
+  assert.equal(mapLeadState("emailsSent"), "finished");
+  assert.equal(mapLeadState("emailsReplied"), "replied");
+  assert.equal(mapLeadState("interested"), "replied");
+  assert.equal(mapLeadState("emailsBounced"), "bounced");
+  assert.equal(mapLeadState("emailsUnsubscribed"), "unsubscribed");
+  assert.equal(htmlToText('<a href="https://x.com">site</a>'), "site (https://x.com)");
 });

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { desc, sql as dsql } from "drizzle-orm";
 import { db, campaigns, campaignLeads } from "@/lib/db";
 import { PageHeader, Empty, Badge, Card } from "@/components/ui";
-import { createCampaign } from "./actions";
+import { createCampaign, importFromLemlist } from "./actions";
+import { listCampaigns, type LemlistCampaign } from "@/lib/lemlist";
 
 export default async function SequencesPage() {
   const [list, counts] = await Promise.all([
@@ -10,6 +11,9 @@ export default async function SequencesPage() {
     db.select({ id: campaignLeads.campaignId, status: campaignLeads.status, n: dsql<number>`count(*)::int` })
       .from(campaignLeads).groupBy(campaignLeads.campaignId, campaignLeads.status),
   ]);
+  let lemlist: LemlistCampaign[] = [];
+  try { lemlist = await listCampaigns(); } catch { /* no Lemlist key: hide the import form */ }
+  const imported = new Set(list.map((x) => x.importedFrom).filter(Boolean));
   const c = (id: number, s?: string) => counts.filter((x) => x.id === id && (!s || x.status === s)).reduce((a, x) => a + x.n, 0);
   return (
     <>
@@ -20,6 +24,16 @@ export default async function SequencesPage() {
           <label className="flex flex-col gap-1">Studio<select name="brand" className="rounded border border-stone-300 px-2 py-1"><option value="arqsix">arqsix</option><option value="dotperspective">dotperspective</option></select></label>
           <button className="rounded-md bg-stone-900 px-3 py-1.5 font-medium text-white">New campaign</button>
         </form>
+        {lemlist.length > 0 && (
+          <form action={importFromLemlist} className="mt-4 flex flex-wrap items-end gap-2 border-t border-stone-100 pt-4 text-sm">
+            <label className="flex flex-col gap-1">Import a Lemlist campaign (steps and leads)
+              <select name="lemlistCampaignId" className="rounded border border-stone-300 px-2 py-1">
+                {lemlist.map((l) => <option key={l._id} value={l._id}>{l.name}{imported.has(l._id) ? " (already imported)" : ""}</option>)}
+              </select>
+            </label>
+            <button className="rounded-md border border-stone-300 px-3 py-1.5 font-medium">Import</button>
+          </form>
+        )}
       </Card>
       {!list.length ? <Empty>No campaigns yet.</Empty> : (
         <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">

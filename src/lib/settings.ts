@@ -15,6 +15,8 @@ export interface Brand {
   signature: string;
   /** Lemlist campaign that approved leads go into (cam_...). */
   lemlistCampaignId: string;
+  /** Own-sender campaign id (as text) for approved leads. When set, it is used instead of Lemlist. */
+  ownCampaignId: string;
 }
 
 export interface AgentSettings {
@@ -58,6 +60,7 @@ export const DEFAULT_SETTINGS: AgentSettings = {
       senderName: "Jozsef Merasz",
       signature: "Jozsef Merasz\nARQSIX Studio",
       lemlistCampaignId: "",
+      ownCampaignId: "",
     },
     dotperspective: {
       key: "dotperspective",
@@ -69,6 +72,7 @@ export const DEFAULT_SETTINGS: AgentSettings = {
       senderName: "Jozsef Merasz",
       signature: "Jozsef Merasz\ndotperspective",
       lemlistCampaignId: "",
+      ownCampaignId: "",
     },
   },
   regions: ["Middle East (UAE, Saudi Arabia, Qatar, Bahrain, Oman, Egypt)", "United States"],
