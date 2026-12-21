@@ -187,7 +187,8 @@ export const campaigns = pgTable("campaigns", {
 });
 
 /**
- * One step of a sequence. kind: email | manual (manual = a task, e.g. a LinkedIn invite done by hand).
+ * One step of a sequence. kind: email | linkedin_visit | linkedin_invite | linkedin_message | manual.
+ * Non-email steps become tasks for a person (shown on the Tasks page with the profile link and the text ready).
  * delayDays counts from the previous step (0 for the first). An email step with an empty
  * subject replies in the same thread as the previous email.
  */
@@ -208,7 +209,8 @@ export const campaignMailboxes = pgTable("campaign_mailboxes", {
 
 /**
  * A lead inside a campaign.
- * status: queued | active | replied | bounced | unsubscribed | finished | paused | failed
+ * status: queued | active | task | replied | bounced | unsubscribed | finished | paused | failed | invalid_email
+ * "task" = waiting for a person to do a LinkedIn/manual step (see tasks).
  * The lead keeps one mailbox for the whole sequence so follow-ups stay in one thread.
  */
 export const campaignLeads = pgTable("campaign_leads", {
@@ -222,6 +224,11 @@ export const campaignLeads = pgTable("campaign_leads", {
   variables: jsonb("variables").$type<Record<string, string>>().default({}).notNull(),
   sourceUrl: text("source_url"),
   lawfulBasis: text("lawful_basis").default("legitimate_interest").notNull(),
+  linkedinUrl: text("linkedin_url"),
+  /** Email verification. Only "valid" is ever sent to. unverified | valid | risky | invalid */
+  emailCheck: text("email_check").default("unverified").notNull(),
+  emailCheckDetail: text("email_check_detail"),
+  emailCheckedAt: timestamp("email_checked_at", { withTimezone: true }),
   contactId: integer("contact_id").references(() => contacts.id, { onDelete: "set null" }),
   draftId: integer("draft_id").references(() => drafts.id, { onDelete: "set null" }),
   mailboxId: integer("mailbox_id").references(() => mailboxes.id, { onDelete: "set null" }),
@@ -255,6 +262,21 @@ export const messages = pgTable("messages", {
   label: text("label"), // reply class: interested | not_interested | ooo | wrong_person | unsubscribe
   at: timestamp("at", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [index("messages_mailbox_at_idx").on(t.mailboxId, t.at), uniqueIndex("messages_gmail_idx").on(t.mailboxId, t.gmailId)]);
+
+/** A LinkedIn or manual step waiting for a person. status: open | done | skipped */
+export const tasks = pgTable("tasks", {
+  id: serial("id").primaryKey(),
+  campaignLeadId: integer("campaign_lead_id").notNull().references(() => campaignLeads.id, { onDelete: "cascade" }),
+  stepPosition: integer("step_position").notNull(),
+  kind: text("kind").notNull(),
+  body: text("body"),
+  owner: text("owner"), // sender name of the lead's campaign mailbox, so Josi and Remi see their own
+  status: text("status").default("open").notNull(),
+  dueAt: timestamp("due_at", { withTimezone: true }).defaultNow().notNull(),
+  doneAt: timestamp("done_at", { withTimezone: true }),
+}, (t) => [index("tasks_status_idx").on(t.status, t.dueAt), uniqueIndex("tasks_lead_step_idx").on(t.campaignLeadId, t.stepPosition)]);
+
+export type Task = typeof tasks.$inferSelect;
 
 /** Never email these again, in any campaign. Domains are stored as "@example.com". */
 export const suppressions = pgTable("suppressions", {

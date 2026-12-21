@@ -64,3 +64,45 @@ test("token encryption round-trips", () => {
   const k = "x".repeat(40);
   assert.equal(decrypt(encrypt("refresh-token", k), k), "refresh-token");
 });
+
+import { buildMime } from "../src/lib/sending/mime";
+
+test("mime has unsubscribe headers, threading and utf-8 subject", () => {
+  const raw = Buffer.from(buildMime({
+    from: { name: "Jozsef Merasz", email: "jozsef@arqsixlab.com" }, to: { name: "Åse", email: "a@x.no" },
+    subject: "Visualisering for Bjørvika", text: "Hei", html: "<p>Hei</p>", inReplyTo: "<abc@mail.gmail.com>",
+    unsubscribeUrl: "https://agent.example.com/u/tok",
+  }), "base64url").toString();
+  assert.match(raw, /List-Unsubscribe: <https:\/\/agent\.example\.com\/u\/tok>/);
+  assert.match(raw, /List-Unsubscribe-Post: List-Unsubscribe=One-Click/);
+  assert.match(raw, /In-Reply-To: <abc@mail\.gmail\.com>/);
+  assert.match(raw, /Subject: =\?UTF-8\?B\?/);
+  assert.match(raw, /To: =\?UTF-8\?B\?[^ ]+ <a@x\.no>/);
+});
+
+import { parseLeadCsv } from "../src/lib/sending/csv";
+
+test("csv import maps known columns, keeps extras as variables, skips bad rows", () => {
+  const { leads, errors } = parseLeadCsv('email;firstName;company;projectName\nA@x.com;Ana;"Acme; AS";Bjørvika\nnot-an-email;B;;\na@x.com;Dup;;');
+  assert.equal(leads.length, 1);
+  assert.deepEqual(leads[0], { email: "a@x.com", firstName: "Ana", lastName: null, company: "Acme; AS", timezone: null, sourceUrl: null, linkedinUrl: null, variables: { projectName: "Bjørvika" }, verified: false });
+  assert.equal(errors.length, 1);
+});
+
+import { mapMillionVerifier, mapZeroBounce } from "../src/lib/sending/verify";
+
+test("only clearly valid results count as valid", () => {
+  assert.equal(mapMillionVerifier("ok"), "valid");
+  assert.equal(mapMillionVerifier("catch_all"), "risky");
+  assert.equal(mapMillionVerifier("disposable"), "invalid");
+  assert.equal(mapZeroBounce("valid"), "valid");
+  assert.equal(mapZeroBounce("catch-all"), "risky");
+  assert.equal(mapZeroBounce("spamtrap"), "invalid");
+});
+
+test("csv emailStatus column marks verified leads", () => {
+  const { leads } = parseLeadCsv("email,emailStatus,linkedin\na@x.com,deliverable,https://linkedin.com/in/a\nb@x.com,risky,");
+  assert.equal(leads[0].verified, true);
+  assert.equal(leads[0].linkedinUrl, "https://linkedin.com/in/a");
+  assert.equal(leads[1].verified, false);
+});

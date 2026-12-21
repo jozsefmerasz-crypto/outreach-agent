@@ -9,6 +9,10 @@ CREATE TABLE "campaign_leads" (
 	"variables" jsonb DEFAULT '{}'::jsonb NOT NULL,
 	"source_url" text,
 	"lawful_basis" text DEFAULT 'legitimate_interest' NOT NULL,
+	"linkedin_url" text,
+	"email_check" text DEFAULT 'unverified' NOT NULL,
+	"email_check_detail" text,
+	"email_checked_at" timestamp with time zone,
 	"contact_id" integer,
 	"draft_id" integer,
 	"mailbox_id" integer,
@@ -91,6 +95,18 @@ CREATE TABLE "suppressions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "tasks" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"campaign_lead_id" integer NOT NULL,
+	"step_position" integer NOT NULL,
+	"kind" text NOT NULL,
+	"body" text,
+	"owner" text,
+	"status" text DEFAULT 'open' NOT NULL,
+	"due_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"done_at" timestamp with time zone
+);
+--> statement-breakpoint
 ALTER TABLE "campaign_leads" ADD CONSTRAINT "campaign_leads_campaign_id_campaigns_id_fk" FOREIGN KEY ("campaign_id") REFERENCES "public"."campaigns"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "campaign_leads" ADD CONSTRAINT "campaign_leads_contact_id_contacts_id_fk" FOREIGN KEY ("contact_id") REFERENCES "public"."contacts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "campaign_leads" ADD CONSTRAINT "campaign_leads_draft_id_drafts_id_fk" FOREIGN KEY ("draft_id") REFERENCES "public"."drafts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -100,6 +116,7 @@ ALTER TABLE "campaign_mailboxes" ADD CONSTRAINT "campaign_mailboxes_mailbox_id_m
 ALTER TABLE "campaign_steps" ADD CONSTRAINT "campaign_steps_campaign_id_campaigns_id_fk" FOREIGN KEY ("campaign_id") REFERENCES "public"."campaigns"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "messages" ADD CONSTRAINT "messages_campaign_lead_id_campaign_leads_id_fk" FOREIGN KEY ("campaign_lead_id") REFERENCES "public"."campaign_leads"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "messages" ADD CONSTRAINT "messages_mailbox_id_mailboxes_id_fk" FOREIGN KEY ("mailbox_id") REFERENCES "public"."mailboxes"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tasks" ADD CONSTRAINT "tasks_campaign_lead_id_campaign_leads_id_fk" FOREIGN KEY ("campaign_lead_id") REFERENCES "public"."campaign_leads"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "campaign_leads_email_idx" ON "campaign_leads" USING btree ("campaign_id","email");--> statement-breakpoint
 CREATE INDEX "campaign_leads_due_idx" ON "campaign_leads" USING btree ("status","next_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "campaign_mailboxes_pk" ON "campaign_mailboxes" USING btree ("campaign_id","mailbox_id");--> statement-breakpoint
@@ -107,4 +124,6 @@ CREATE UNIQUE INDEX "campaign_steps_pos_idx" ON "campaign_steps" USING btree ("c
 CREATE UNIQUE INDEX "mailboxes_email_idx" ON "mailboxes" USING btree ("email");--> statement-breakpoint
 CREATE INDEX "messages_mailbox_at_idx" ON "messages" USING btree ("mailbox_id","at");--> statement-breakpoint
 CREATE UNIQUE INDEX "messages_gmail_idx" ON "messages" USING btree ("mailbox_id","gmail_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "suppressions_value_idx" ON "suppressions" USING btree ("value");
+CREATE UNIQUE INDEX "suppressions_value_idx" ON "suppressions" USING btree ("value");--> statement-breakpoint
+CREATE INDEX "tasks_status_idx" ON "tasks" USING btree ("status","due_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "tasks_lead_step_idx" ON "tasks" USING btree ("campaign_lead_id","step_position");
